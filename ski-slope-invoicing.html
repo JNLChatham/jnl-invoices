@@ -16,6 +16,10 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap');
 *{box-sizing:border-box;margin:0;padding:0}
 :root{--navy:#1a2e44;--blue:#1e5fa8;--light-blue:#e8f0fb;--accent:#d4a017;--snow:#f7f9fc;--border:#d0dae6;--text:#1a2e44;--muted:#6b7f99;--success:#1a8a5a;--danger:#c0392b}
 body{font-family:'Inter',sans-serif;background:#e9eff7;min-height:100vh;color:var(--text)}
@@ -114,6 +118,10 @@ tr:hover td{background:#fafcff}.sub-text{font-size:.74rem;color:var(--muted);mar
 <body>
 </head>
 <body>
+</head>
+<body>
+</head>
+<body>
 <header>
   <div class="logo">&#9975; John Nike Leisuresport <span>/ Invoice System</span>
   <span id="storageStatus" style="font-size:.68rem;font-weight:500;margin-left:16px;opacity:.85">&#128274; Local browser only</span>
@@ -133,7 +141,10 @@ tr:hover td{background:#fafcff}.sub-text{font-size:.74rem;color:var(--muted);mar
         <div><h2>New Invoice &amp; Statement</h2><p>Chatham Snowsports Centre</p></div>
         <div style="text-align:right">
           <div style="color:rgba(255,255,255,.45);font-size:.68rem;text-transform:uppercase;letter-spacing:.08em">Invoice No.</div>
-          <div style="color:var(--accent);font-size:1.1rem;font-weight:700" id="previewNum">&mdash;</div>
+          <div style="display:flex;align-items:center;gap:8px;justify-content:flex-end">
+            <div style="color:var(--accent);font-size:1.1rem;font-weight:700" id="previewNum">&mdash;</div>
+            <button onclick="showInvNumberOverride()" title="Override invoice number sequence" style="padding:3px 8px;background:rgba(212,160,23,0.2);border:1px solid rgba(212,160,23,0.4);border-radius:4px;color:var(--accent);font-size:0.7rem;cursor:pointer;font-family:Inter,sans-serif;font-weight:500">&#9998; Override</button>
+          </div>
         </div>
       </div>
       <div class="card-body">
@@ -719,7 +730,48 @@ function updateStorageStatus(mode, userName){
   loadClientsFromSheet();
 })();
 
-function updateNum(){document.getElementById('previewNum').textContent='INV-'+(counter+1);}
+function updateNum(){
+  const isProforma=document.getElementById('docType')&&document.getElementById('docType').value==='proforma';
+  const prefix=isProforma?'PRO-':'INV-';
+  document.getElementById('previewNum').textContent=prefix+(counter+1);
+}
+
+function showInvNumberOverride(){
+  const existing=document.getElementById('invOverrideBanner');
+  if(existing){existing.remove();return;}
+  const banner=document.createElement('div');
+  banner.id='invOverrideBanner';
+  banner.style.cssText='position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9999;background:#fff;border:2px solid #d4a017;border-radius:10px;padding:18px 24px;box-shadow:0 8px 32px rgba(0,0,0,0.15);max-width:420px;width:90%;font-family:Inter,sans-serif';
+  const cur=counter;
+  banner.innerHTML=
+    '<p style="font-size:14px;font-weight:600;color:#1a2e44;margin:0 0 6px">&#9998; Override Invoice Number Sequence</p>'+
+    '<p style="font-size:12px;color:#666;margin:0 0 14px">Enter the number you want the counter set to. The next invoice will be one above this. E.g. enter 1099 to make the next invoice INV-1100.</p>'+
+    '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'+
+      '<span style="font-size:13px;font-weight:500;color:#1a2e44">Set counter to:</span>'+
+      '<input type="number" id="invOverrideVal" value="'+cur+'" min="1" style="width:100px;padding:7px 10px;border:1.5px solid #d0dae6;border-radius:6px;font-family:Inter,sans-serif;font-size:14px;font-weight:600">'+
+      '<span style="font-size:12px;color:#999">next = <strong id="overridePreview">'+(cur+1)+'</strong></span>'+
+    '</div>'+
+    '<div style="display:flex;gap:8px;margin-top:14px">'+
+      '<button onclick="applyInvNumberOverride()" style="padding:8px 20px;background:#1e5fa8;color:#fff;border:none;border-radius:6px;font-family:Inter,sans-serif;font-size:13px;font-weight:600;cursor:pointer">Apply</button>'+
+      '<button onclick="document.getElementById('invOverrideBanner').remove()" style="padding:8px 14px;background:#f0f3f7;color:#666;border:none;border-radius:6px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer">Cancel</button>'+
+    '</div>';
+  document.body.appendChild(banner);
+  document.getElementById('invOverrideVal').addEventListener('input',function(){
+    const v=parseInt(this.value)||0;
+    document.getElementById('overridePreview').textContent=v+1;
+  });
+}
+
+async function applyInvNumberOverride(){
+  const val=parseInt(document.getElementById('invOverrideVal').value);
+  if(isNaN(val)||val<0){showToast('Please enter a valid number');return;}
+  if(!confirm('Set invoice counter to '+val+'? The next invoice will be INV-'+(val+1)+'.'))return;
+  counter=val;
+  await saveData();
+  updateNum();
+  document.getElementById('invOverrideBanner').remove();
+  showToast('Counter set to '+val+' — next invoice: INV-'+(val+1));
+}
 
 function switchTab(n,el){
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
@@ -863,9 +915,15 @@ async function generateInvoice(){
   await saveData();
   await buildPDF(inv);
   showToast('✓ '+id+' generated for '+cn);
+  window._lastInv = inv; // store for email banner
   clearForm();updateNum();
   // Auto-update the ledger file
-  setTimeout(()=>exportLedger(),800);
+  if(!isProforma) setTimeout(()=>exportLedger(),800);
+  // Show finance email prompt (invoices only)
+  if(!isProforma){
+    const pdfName = inv.id+'_'+inv.clientName.replace(/[^a-z0-9]/gi,'_')+'.pdf';
+    setTimeout(()=>showFinanceEmailBanner(inv, pdfName), 1200);
+  }
 }
 
 // ── PDF BUILDER ────────────────────────────────────────────────────────────
@@ -909,6 +967,7 @@ async function buildPDF(inv){
   if(inv.contactName)addrParts.push(inv.contactName);
   if(inv.clientAddr)inv.clientAddr.split(',').forEach(p=>{const t=p.trim();if(t)addrParts.push(t);});
   if(inv.clientEmail)addrParts.push(inv.clientEmail);
+  if(inv.accountNo)addrParts.push('Account: '+inv.accountNo);
   // Make box tall enough to fit all lines
   const addrBoxH=Math.max(46, 20+(addrParts.length*6)+6);
   doc.setFillColor(247,249,252);doc.roundedRect(M,y,80,addrBoxH,2,2,'F');
@@ -1044,6 +1103,52 @@ function showPDFSavedBanner(filename, savedAs){
   setTimeout(()=>{if(document.getElementById('pdfBanner'))document.getElementById('pdfBanner').remove();},12000);
 }
 
+// ── FINANCE EMAIL HELPER ────────────────────────────────────────────────────
+function openFinanceEmail(inv, pdfFilename){
+  const subject = encodeURIComponent('Invoice ' + inv.id + ' — ' + inv.clientName);
+  const sessionInfo = inv.sessions && inv.sessions.length > 0
+    ? inv.sessions.map((s,i) => {
+        const d = s.date ? s.date.split('-').reverse().join('/') : '';
+        return inv.sessions.length > 1 ? 'Session ' + (i+1) + ': ' + d : d;
+      }).join(', ')
+    : '';
+  const body = encodeURIComponent(
+    'Hi,' +
+    '\n\nPlease find attached invoice ' + inv.id + ' for ' + inv.clientName + '.' +
+    '\n\nAccount Number: ' + (inv.accountNo || '—') +
+    '\nSession Date(s): ' + sessionInfo +
+    '\nTotal Due: £' + inv.tot.toFixed(2) +
+    '\nInvoice Due By: ' + inv.dueDate.split('-').reverse().join('/') +
+    '\n\nPlease attach the PDF file: ' + pdfFilename +
+    '\n\nKind regards,' +
+    '\nChatham Snowsports Centre'
+  );
+  const mailtoLink = 'mailto:finance@jnlchatham.co.uk?subject=' + subject + '&body=' + body;
+  window.location.href = mailtoLink;
+}
+
+function showFinanceEmailBanner(inv, pdfFilename){
+  const existing = document.getElementById('emailBanner');
+  if(existing) existing.remove();
+  const banner = document.createElement('div');
+  banner.id = 'emailBanner';
+  banner.style.cssText = 'position:fixed;top:70px;left:50%;transform:translateX(-50%);z-index:9999;background:#fff;border:2px solid #1e5fa8;border-radius:10px;padding:16px 24px;box-shadow:0 8px 32px rgba(0,0,0,0.15);max-width:520px;width:90%;font-family:Inter,sans-serif';
+  banner.innerHTML = `
+    <div style="display:flex;align-items:flex-start;gap:12px">
+      <div style="width:36px;height:36px;border-radius:50%;background:#e8f0fb;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px">&#9993;</div>
+      <div style="flex:1">
+        <p style="font-size:14px;font-weight:600;color:#1e5fa8;margin:0 0 4px">Send to Finance</p>
+        <p style="font-size:13px;color:#444;margin:0 0 10px">Click below to open a pre-filled email to <strong>finance@jnlchatham.co.uk</strong> with all invoice details. Attach the PDF before sending.</p>
+        <div style="display:flex;gap:8px">
+          <button onclick="openFinanceEmail(window._lastInv, '${pdfFilename}')" style="padding:8px 18px;background:#1e5fa8;color:#fff;border:none;border-radius:6px;font-family:Inter,sans-serif;font-size:13px;font-weight:600;cursor:pointer">&#9993; Open Email</button>
+          <button onclick="document.getElementById('emailBanner').remove()" style="padding:8px 14px;background:#f0f3f7;color:#666;border:none;border-radius:6px;font-family:Inter,sans-serif;font-size:13px;cursor:pointer">Dismiss</button>
+        </div>
+      </div>
+    </div>`;
+  document.body.appendChild(banner);
+  setTimeout(()=>{ if(document.getElementById('emailBanner')) document.getElementById('emailBanner').remove(); }, 30000);
+}
+
 // ── TRACKER ────────────────────────────────────────────────────────────────
 function renderTracker(){
   const today=new Date().toISOString().split('T')[0];
@@ -1151,6 +1256,8 @@ function clearForm(){
   calcTotals();
 }
 function showToast(msg){const t=document.getElementById('toast');t.textContent=msg;t.classList.add('show');setTimeout(()=>t.classList.remove('show'),3000);}
+
+
 
 
 
